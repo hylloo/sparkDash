@@ -35,6 +35,10 @@ services:
     # Share host PID namespace so nvidia-smi compute-apps sees GPU processes
     # (otherwise local VRAM falls back to minute-old config/gpu-memory.json).
     pid: host
+    # The image defaults to the non-root node user (trivy DS-0002). Entering the
+    # host namespaces with nsenter, the local shutdown and the host-side hermes
+    # repair all need root, so this stack turns it back on explicitly.
+    user: "0:0"
     volumes:
       # Live server code — edits apply after --watch reloads the process
       - ./server:/app/server
