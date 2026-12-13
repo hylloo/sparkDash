@@ -51,19 +51,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Copy built frontend, pruned deps, and server
-COPY --from=builder /app/dist ./dist
-# Second copy: compose bind-mounts ./dist over the one above, and an unbuilt host dir would hide it.
-COPY --from=builder /app/dist ./dist-baked
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/package-lock.json ./package-lock.json
-COPY --from=builder /app/server ./server
-COPY --from=builder /app/src/shared ./src/shared
-COPY --from=builder /app/src/components/ShowcasePage/showcasePrompts.ts ./src/components/ShowcasePage/showcasePrompts.ts
-COPY --from=builder /app/config ./config
+# The runtime runs as the base image's unprivileged node user (uid 1000), so
+# everything the process has to write is owned by it up front. Trivy DS-0002:
+# an image must not default to root.
+RUN chown node:node /app
 
-# Volume for persistent sparks.json
+# Copy built frontend, pruned deps, and server
+COPY --chown=node:node --from=builder /app/dist ./dist
+# Second copy: compose bind-mounts ./dist over the one above, and an unbuilt host dir would hide it.
+COPY --chown=node:node --from=builder /app/dist ./dist-baked
+COPY --chown=node:node --from=builder /app/node_modules ./node_modules
+COPY --chown=node:node --from=builder /app/package.json ./package.json
+COPY --chown=node:node --from=builder /app/package-lock.json ./package-lock.json
+COPY --chown=node:node --from=builder /app/server ./server
+COPY --chown=node:node --from=builder /app/src/shared ./src/shared
+COPY --chown=node:node --from=builder /app/src/components/ShowcasePage/showcasePrompts.ts ./src/components/ShowcasePage/showcasePrompts.ts
+COPY --chown=node:node --from=builder /app/config ./config
+
+# Volume for persistent sparks.json. A host bind mount must be writable by the
+# same uid (chown -R 1000:1000 config); see README "Image user".
 VOLUME /app/config
 
 # Expose dashboard port
@@ -73,5 +79,7 @@ EXPOSE 5555
 ENV PORT=5555
 ENV LLM_PORT=8888
 ENV NODE_ENV=production
+
+USER node
 
 CMD ["node", "server/index.js"]

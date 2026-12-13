@@ -30,6 +30,9 @@ services:
     # Share host PID namespace so nvidia-smi compute-apps sees GPU processes
     # (otherwise local VRAM falls back to minute-old config/gpu-memory.json).
     pid: host
+    # The image defaults to the non-root node user (trivy DS-0002); the host
+    # namespace access below (nsenter, host file repair) needs root.
+    user: "0:0"
     environment:
       - BIND_HOST=${BIND_HOST:-127.0.0.1}
       - SPARKDASH_ALLOW_OPEN_REMOTE=${SPARKDASH_ALLOW_OPEN_REMOTE:-1}
